@@ -139,6 +139,32 @@ async function load(u) {
         onError: () => note('Video YouTube này không cho phát ở web khác, hãy thử video khác.')
       }
     });
+  } else if (/^https?:\/\/([\w-]+\.)?tiktok\.com\//i.test(u)) {
+    let tid = u.match(/\/(?:video|v1)\/(\d+)/)?.[1];
+    if (!tid) tid = (await (await fetch('/tt?u=' + encodeURIComponent(u))).json().catch(() => ({}))).id;
+    if (url !== u) return;
+    if (!tid) return note('Không đọc được link TikTok này.');
+    const f = stage.appendChild(document.createElement('iframe'));
+    f.allow = 'autoplay; fullscreen; encrypted-media';
+    f.src = `https://www.tiktok.com/player/v1/${tid}?controls=1&loop=0&rel=0`;
+    let t = 0, on = false;
+    const post = (type, value) => f.contentWindow?.postMessage({ type, value, 'x-tiktok-player': true }, '*');
+    const hear = e => {
+      const m = e.data;
+      if (e.source !== f.contentWindow || !m?.['x-tiktok-player']) return;
+      if (m.type === 'onCurrentTime') t = m.value.currentTime;
+      if (m.type === 'onStateChange') { on = m.value === 1 || m.value === 3; send(); }
+      if (m.type === 'onPlayerReady') sync();
+      if (m.type === 'onPlayerError') note('TikTok không cho phát video này ở đây.');
+    };
+    addEventListener('message', hear);
+    player = {
+      time: () => t, playing: () => on, seek: v => post('seekTo', v),
+      play: () => { post('unMute'); post('play'); }, pause: () => post('pause'),
+      volume: () => {}, destroy: () => removeEventListener('message', hear)
+    };
+    if (!host) note('Không nghe tiếng thì chạm vào video một lần.');
+    return;
   } else if (/\.(mp4|webm|ogg|m3u8)(\?|#|$)/i.test(u)) {
     const v = stage.appendChild(document.createElement('video'));
     v.playsInline = true;
@@ -349,4 +375,5 @@ function clock() {
 socket.on('connect', () => { best = Infinity; for (let i = 0; i < 5; i++) setTimeout(clock, i * 300); });
 setInterval(() => { best += 20; clock(); }, 15000);
 </script>
-<script src="/cinema.js"></script></body></html>
+<script src="/cinema.js"></script>
+<script src="/cards.js"></script></body></html>
