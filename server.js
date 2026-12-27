@@ -51,6 +51,16 @@ app.post('/chunk/:room/:uid', (req, res) => {
   });
   req.pipe(out);
 });
+// Đổi link TikTok rút gọn thành mã video
+app.get('/tt', async (req, res) => {
+  try {
+    const u = new URL(String(req.query.u));
+    if (u.protocol !== 'https:' || !/^(vt|vm|www)\.tiktok\.com$/.test(u.hostname)) return res.json({});
+    const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
+    res.json({ id: r.headers.get('location')?.match(/\/video\/(\d+)/)?.[1] });
+  } catch { res.json({}); }
+});
+
 app.use(express.static(__dirname + '/public', { setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
 const server = http.createServer(app);
 const io = new Server(server);
@@ -154,6 +164,8 @@ io.on('connection', socket => {
     if (!n) r.timer = setTimeout(() => { r.list.forEach(m => drop(m.file)); rooms.delete(id); }, 30 * 60 * 1000);
   });
 });
+
+require('./cards-server')(io);
 
 const port = process.env.PORT || 3000;
 server.listen(port, () => console.log('Mở http://localhost:' + port));
